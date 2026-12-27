@@ -34,7 +34,7 @@ const terms = (s, f) => s.trim().split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w
 
 export const isVinyl = f => /vinyl|shellac|flexi/i.test(f || '');
 export function fmtOf(media = []) {
-  const n = media.length, f = media.map(m => m.format || '').find(Boolean) || '';
+  const f = media.map(m => m.format || '').find(isVinyl) || media.map(m => m.format || '').find(Boolean) || '', n = isVinyl(f) ? media.filter(m => isVinyl(m.format)).length : media.length; // een box met lp's en cd's telt alleen de lp's
   if (/7"/.test(f)) return ['7"', n]; if (/10"/.test(f)) return ['10"', n];
   if (isVinyl(f)) return [media[0]?.['track-count'] <= 3 && /12"/.test(f) && n === 1 ? '12"' : 'LP', n];
   if (/cd/i.test(f)) return ['CD', n]; if (/cassette/i.test(f)) return ['MC', n]; if (/digital/i.test(f)) return ['Digitaal', n];
@@ -110,10 +110,14 @@ export const coverUrl = (x, s = 250) => x.mbid ? `${CAA}release/${x.mbid}/front-
 export const rgCover = (id, s = 250) => `${CAA}release-group/${id}/front-${s}`;
 
 const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)|\[.*?\]/g, '').replace(/^the /, '').replace(/[^a-z0-9]/g, '');
-export async function apple(x) { // zoek hetzelfde album in Apple Music
-  const d = await cached('https://itunes.apple.com/search?' + new URLSearchParams({ term: `${x.artist} ${x.title}`, entity: 'album', country: 'nl', limit: 15 }), { mb: false, days: 60 });
-  const A = norm(x.artist), T = norm(x.title);
-  return (d.results || []).find(r => norm(r.collectionName) === T && norm(r.artistName) === A) || (d.results || []).find(r => { const t = norm(r.collectionName), a = norm(r.artistName); return T && (t.startsWith(T) || T.startsWith(t) && t.length > 3) && (a.includes(A) || A.includes(a)); }) || null;
+export async function apple(x) { // zoek hetzelfde album in Apple Music: eerst op barcode, dan op naam, dan in alle albums van de artiest
+  const it = p => cached('https://itunes.apple.com/' + p, { mb: false, days: 60 }).then(d => (d.results || []).filter(r => r.collectionName));
+  const A = norm(x.artist), T = norm(x.title), art = r => { const a = norm(r.artistName); return A && a && (a.includes(A) || A.includes(a)); };
+  const pick = l => { l = l.filter(art); return l.find(r => norm(r.collectionName) === T) || (T.length > 3 && l.find(r => norm(r.collectionName).startsWith(T))) || null; };
+  if (x.barcode) { const m = pick(await it('lookup?' + new URLSearchParams({ upc: x.barcode.replace(/^0+/, ''), entity: 'album', country: 'nl' })).catch(() => [])); if (m) return m; }
+  const l = await it('search?' + new URLSearchParams({ term: `${x.artist} ${x.title}`, entity: 'album', country: 'nl', limit: 25 })), m = pick(l); if (m) return m;
+  const id = l.find(r => norm(r.artistName) === A)?.artistId;
+  return id ? pick(await it('lookup?' + new URLSearchParams({ id, entity: 'album', country: 'nl', limit: 200 }))) : null;
 }
 export const appleUpc = async c => (await cached('https://itunes.apple.com/lookup?' + new URLSearchParams({ upc: c, entity: 'album', country: 'nl' }), { mb: false, days: 60 }).catch(() => null))?.results?.find(r => r.collectionName) || null;
 export async function coverBlob(x) {
