@@ -35,6 +35,8 @@ export const menu = (title, items) => { const d = sheet(title, h`<div class="men
 export function fit(root = document) {
   for (const el of $$('[data-fit]', root)) {
     const w = el.clientWidth; if (!w) continue; const max = +el.dataset.fit; el.style.whiteSpace = 'nowrap'; el.style.fontSize = max + 'px';
+    if (document.documentElement.dataset.label === 'hout') { // Garamond heeft geen breedte-as: schaal het corps
+      el.style.fontVariationSettings = ''; const big = max * 1.16; el.style.fontSize = big + 'px'; const k = w / el.scrollWidth; if (k < 1) { if (k > .56) el.style.fontSize = big * k * .99 + 'px'; else { el.style.whiteSpace = ''; el.style.fontSize = max * (el.closest('.ct') ? .62 : el.textContent.length > 44 ? .66 : .82) + 'px'; } } continue; }
     let lo = 50, hi = 150; const set = v => { el.style.fontVariationSettings = `"wdth" ${v}`; return el.scrollWidth <= w + 1; };
     if (set(hi)) continue;
     if (!set(lo)) { el.style.whiteSpace = ''; const l = el.textContent.length; el.style.fontVariationSettings = `"wdth" ${l > 34 ? 62 : 74}`; el.style.fontSize = max * (l > 44 ? .62 : .78) + 'px'; continue; }

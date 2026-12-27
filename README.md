@@ -6,4 +6,6 @@ Open https://jordymarteijn.github.io/now-playing/ en kies op iPhone of iPad **De
 
 Statische site zonder bouwstap. Wijzig je een bestand, verhoog dan `V` in `sw.js`.
 
-Gegevens komen van MusicBrainz, Cover Art Archive, Wikipedia en de openbare catalogus van Apple Music. Barcodes worden gelezen met zxing-wasm (MIT). Lettertypen Anybody en Hanken Grotesk (SIL OFL).
+Synchronisatie is optioneel en gebruikt Supabase; voer daarvoor eenmalig `supabase-now-playing.sql` uit.
+
+Gegevens komen van MusicBrainz, Cover Art Archive, Wikipedia en de openbare catalogus van Apple Music. Barcodes worden gelezen met zxing-wasm (MIT). Lettertypen EB Garamond, Anybody en Hanken Grotesk (SIL OFL).

@@ -2,8 +2,10 @@
 @font-face{font-family:Anybody;src:url(fonts/anybody-ext.woff2) format("woff2");font-weight:100 900;font-stretch:50% 150%;font-display:swap;unicode-range:U+0100-02AF,U+1E00-1EFF}
 @font-face{font-family:"Hanken Grotesk";src:url(fonts/hanken.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:"Hanken Grotesk";src:url(fonts/hanken-ext.woff2) format("woff2");font-weight:100 900;font-display:swap;unicode-range:U+0100-02AF,U+1E00-1EFF}
+@font-face{font-family:"EB Garamond";src:url(fonts/garamond.woff2) format("woff2");font-weight:400 800;font-display:swap}
+@font-face{font-family:"EB Garamond";src:url(fonts/garamond-ext.woff2) format("woff2");font-weight:400 800;font-display:swap;unicode-range:U+0100-02AF,U+1E00-1EFF}
 /* Kleurschema's heten naar het papieren label midden op de plaat */
-:root{--bg:#dfe9e1;--card:#edf4ee;--ink:#10302a;--mut:#48635b;--line:#10302a26;--acc:#f3c63f;--aink:#1b2413;--deck:#c9d8cd;--hole:var(--bg);--glass:#eef5efc7;--bad:#a8261c;color-scheme:light}
+:root{--disp:Anybody,"Hanken Grotesk",sans-serif;--bg:#dfe9e1;--card:#edf4ee;--ink:#10302a;--mut:#48635b;--line:#10302a26;--acc:#f3c63f;--aink:#1b2413;--deck:#c9d8cd;--hole:var(--bg);--glass:#eef5efc7;--bad:#a8261c;color-scheme:light}
 [data-label=roze]{--bg:#f1dfe4;--card:#f9edf0;--ink:#3a1230;--mut:#76506a;--line:#3a123024;--acc:#ff6f91;--aink:#3a0820;--deck:#e2c6cf;--glass:#faeef1c7}
 [data-label=blauw]{--bg:#d9e4ef;--card:#eaf1f8;--ink:#11264d;--mut:#4a5f82;--line:#11264d24;--acc:#3f7cf0;--aink:#fff;--deck:#bfd0e2;--glass:#ecf2f9c7}
 [data-label=rood]{--bg:#e8e4de;--card:#f4f1ec;--ink:#2b1a1c;--mut:#6b5757;--line:#2b1a1c22;--acc:#d8342c;--aink:#fff;--deck:#d3ccc2;--glass:#f5f2edc7}
@@ -16,7 +18,7 @@ html{background:var(--bg);color:var(--ink);font:400 16px/1.5 "Hanken Grotesk",sy
 body{margin:0;min-height:100dvh;overflow-x:hidden}
 h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}ul,ol{list-style:none}a{color:inherit}img{display:block}
 button,input,select,textarea{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
-h1,h2,h3,.logo,.ct b,.slv{font-family:Anybody,"Hanken Grotesk",sans-serif}
+h1,h2,h3,.logo,.ct b,.slv{font-family:var(--disp)}
 h1{font-weight:800;font-size:30px;line-height:1.05;font-variation-settings:"wdth" 112;text-wrap:balance}
 h2{font-weight:750;font-size:19px;line-height:1.2;font-variation-settings:"wdth" 108}h3{font-weight:700;font-size:15px;font-variation-settings:"wdth" 105}
 .tn{font-variant-numeric:tabular-nums}.mut{color:var(--mut)}.sp{flex:1}
@@ -92,3 +94,33 @@ section p+p{margin-top:8px}.inl{display:flex;gap:8px;margin-top:14px}.inl input{
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 p+.btn{margin-top:14px}.cell .bd{border-radius:9px;line-height:1.25}
 @media(min-width:700px) and (max-width:1199px){.hero{gap:84px;padding:32px 28px}.pull{width:26vw}.pull.open .pd{transform:translateX(37%)}}
+.smsg{margin-top:12px;padding:10px 14px;border-left:4px solid var(--bad);background:var(--card)}
+
+/* ---------- Notenhout: naar de houten Now Playing-standaard, met gegraveerde groeven, een ahorn label en de petrol muur ---------- */
+[data-label=hout]{--disp:"EB Garamond",Georgia,serif;--bg:#ecd2a4;--card:#f6e4c2;--ink:#43200f;--mut:#744a2f;--line:#43200f2e;--acc:#7a3f21;--aink:#fbe8c6;--deck:#dcb985;--hole:#43200f;--glass:#f3dcb3d9;--bad:#9c2413;--petrol:#1f5d66;--petrol2:#123f47;--groef:#7a3f2126;--page:url(img/ahorn.webp)}
+[data-mode=dark][data-label=hout]{--bg:#351a10;--card:#4a281a;--ink:#f8e2ba;--mut:#d3ab80;--line:#f8e2ba26;--acc:#efcd95;--aink:#3d1c0d;--deck:#5b3220;--hole:#2a130a;--glass:#4b281ad9;--bad:#ffab94;--petrol:#17505a;--petrol2:#0c3239;--groef:#f0d3a22b;--page:url(img/noten-diep.webp)}
+html[data-label=hout] body{background:linear-gradient(color-mix(in srgb,var(--bg) 52%,transparent) 0 0),var(--page) 0 0/560px 720px}
+[data-label=hout] h1,[data-label=hout] h2,[data-label=hout] h3,[data-label=hout] .logo,[data-label=hout] .ct b{font-variation-settings:normal!important;letter-spacing:.005em}
+[data-label=hout] h1{font-size:37px;font-weight:700}[data-label=hout] h2{font-size:24px;font-weight:700}[data-label=hout] h3{font-size:19px}[data-label=hout] .hello h2{font-size:52px}[data-label=hout] .empty h2,[data-label=hout] .plr h1{font-size:40px}
+/* gegraveerd in de plank */
+[data-label=hout] .front,[data-label=hout] .plank{background:linear-gradient(#e8bd8c55,#e8bd8c22 9px,#2b12084d 10px,transparent 13px 78%,#2b120859),url(img/noten.webp) 0 0/560px 720px;box-shadow:0 -10px 22px #0005,0 6px 14px #0004}
+[data-label=hout] .front{padding-top:22px}[data-label=hout] .ct a{color:#f7dcae}[data-label=hout] .ct b{text-transform:uppercase;letter-spacing:.035em;font-weight:650;text-shadow:0 -1px 1px #2b1208cc,0 1px 0 #d9a77766}[data-label=hout] .ct span,[data-label=hout] .ct small{color:#efcda0}
+/* de petrol muur met stucwerk */
+[data-label=hout] .crate:before,[data-label=hout] .deckw{background:radial-gradient(90% 70% at 50% 30%,#ffffff1f,transparent),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09' numOctaves='3' stitchTiles='stitch'/%3E%3CfeDiffuseLighting surfaceScale='1.6' lighting-color='%23fff'%3E%3CfeDistantLight azimuth='225' elevation='58'/%3E%3C/feDiffuseLighting%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23f)' opacity='.13'/%3E%3C/svg%3E"),linear-gradient(var(--petrol),var(--petrol2))}
+[data-label=hout] .slv i{background:#0c3239}[data-label=hout] .slv{box-shadow:0 0 0 .5px #0006,0 -3px 16px #0006}
+[data-label=hout] #tabs,[data-label=hout] #mini{box-shadow:inset 0 0 0 1px var(--line),0 10px 28px #2b120855}[data-label=hout] #tabs a[aria-current]{background:url(img/noten.webp) 40% 30%/560px 720px;color:#fbe3b8}[data-mode=dark][data-label=hout] #tabs a[aria-current]{background:url(img/ahorn.webp) 40% 30%/560px 720px;color:#43200f}
+[data-label=hout] .ib.pri,[data-label=hout] .btn.pri,[data-label=hout] .pbig{background:url(img/noten.webp) 20% 10%/560px 720px;color:#fbe3b8;box-shadow:inset 0 1px 0 #e8bd8c66,0 3px 8px #2b120844}[data-mode=dark][data-label=hout] .ib.pri,[data-mode=dark][data-label=hout] .btn.pri,[data-mode=dark][data-label=hout] .pbig{background:url(img/ahorn.webp) 20% 10%/560px 720px;color:#43200f}
+[data-label=hout] .labs button[data-label=hout] i{background:radial-gradient(circle,#43200f 5%,#efcd95 6% 40%,#7a3f21 41% 50%,#d9a26a 51% 53%,#7a3f21 54% 62%,#d9a26a 63% 65%,#7a3f21 66%)}
+[data-label=hout] .sheet{background:var(--bg)}[data-label=hout] .wall{border-bottom:10px solid #6b361c}[data-label=hout] .kast{background:repeating-linear-gradient(transparent 0 252px,#a86a42 252px 254px,#6b361c 254px 262px,transparent 262px 278px)}
+/* de standaard: halve plaat boven, tekst op de plank */
+.stand{display:none}[data-label=hout] .stand{display:block;position:relative;width:min(70vw,300px);margin:6px 0 34px 5%}[data-label=hout] .stand+.hd{display:none}.stand svg{display:block;width:100%;border-radius:14px 14px 3px 3px;box-shadow:0 14px 34px #2b120866}
+.plank{display:none}[data-label=hout] .plank{display:block;text-align:center;font:650 27px/1 "EB Garamond",Georgia,serif;letter-spacing:.05em;color:#f7dcae;text-shadow:0 -1px 1px #2b1208cc,0 1px 0 #d9a77766;padding:24px 10px 16px;border-radius:3px}.stand .plank{position:absolute;left:-5%;right:-5%;bottom:9%}
+[data-label=hout] .deckw{padding-bottom:0;overflow:hidden}[data-label=hout] .deckw .plank{position:relative;z-index:4;margin:26px 0 0;border-radius:0}
+[data-label=hout] .plat{background:radial-gradient(circle,#2a130a 0 97%,#d9a26a 97.5%)}[data-label=hout] .arm i{background:#efcd95}
+[data-label=hout] .deck:before{content:"";position:absolute;left:calc(var(--R)*-1);top:calc(var(--R)*-.96);width:calc(var(--R)*4);height:calc(var(--R)*4);border-radius:50%;background:repeating-radial-gradient(circle,transparent 0 10px,#f0d3a226 10px 11px);-webkit-mask:radial-gradient(circle,transparent 51%,#000 51.5%,transparent 70%);mask:radial-gradient(circle,transparent 51%,#000 51.5%,transparent 70%)}
+@media(max-width:699px){[data-label=hout] .top h1{font-size:34px;font-weight:700}}
+@media(min-width:700px){[data-label=hout] .deckw{padding:44px 0 0}[data-label=hout] .deck{--R:min(15vw,31dvh,240px)}[data-label=hout] .deckw .plank{margin-top:44px}[data-label=hout] .stand{width:320px}}
+@media(min-width:1000px){html[data-label=hout] #tabs{background:linear-gradient(90deg,transparent 94%,#0003),url(img/noten.webp) 0 0/560px 720px;--ink:#f8e2ba;--mut:#e6c193;--line:#f8e2ba2e;padding-top:0;scrollbar-width:none}
+html[data-label=hout] #tabs a[aria-current]{background:url(img/ahorn.webp) 40% 30%/560px 720px;color:#43200f}[data-label=hout] #tabs .logo{height:188px;margin:0 -14px 12px;padding:0 0 16px!important;border-radius:0;justify-content:center;align-items:flex-end;font-size:23px;letter-spacing:.05em;text-transform:uppercase;font-weight:650;color:#f7dcae;text-shadow:0 -1px 1px #2b1208cc,0 1px 0 #d9a77766;background:url(img/kop.svg) 50% 0/236px 148px no-repeat!important}[data-label=hout] #tabs .logo svg{display:none}}
+::placeholder{color:var(--mut);opacity:1}
+@media(min-width:1000px){[data-label=hout] .deck{--R:min(14.5vw,31dvh,240px)}}

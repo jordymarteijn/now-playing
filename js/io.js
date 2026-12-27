@@ -1,5 +1,5 @@
 // Exporteren, back-up en importeren
-import { S, saveRec, kv, all, saveCover, savePlay, uid, URLS } from './db.js';
+import { S, sigOf, saveRec, kv, all, saveCover, savePlay, uid, URLS } from './db.js';
 import { num, toast } from './ui.js';
 import { setCover } from './art.js';
 import * as api from './api.js';
@@ -25,7 +25,7 @@ export async function backup() {
 const merge = (a, b) => { const m = new Map(a.map(x => [x.id, x])); for (const x of b || []) m.set(x.id, x); return [...m.values()]; };
 export async function restore(d) {
   if (d?.app !== 'now-playing' || !Array.isArray(d.recs)) throw Error('Dit is geen back-up van Now Playing.'); let n = 0;
-  for (const r of d.recs) { if (!r?.id) continue; const o = S.recs.get(r.id); if (o && (o.upd || 0) >= (r.upd || 0)) continue; const c = d.covers?.[r.cover]; if (typeof c === 'string' && c.startsWith('data:image/')) await saveCover(r.cover, await (await fetch(c)).blob()); await saveRec(r, false); n++; }
+  for (const r of d.recs) { if (!r?.id) continue; const o = S.recs.get(r.id); if (o && (o.upd || 0) >= (r.upd || 0)) continue; const c = d.covers?.[r.cover]; if (typeof c === 'string' && c.startsWith('data:image/')) { if (r.own && !r.cv) r.cv = r.upd || 1; await saveCover(r.cover, await (await fetch(c)).blob(), sigOf(r)); } await saveRec(r, false); n++; }
   for (const p of d.plays || []) if (!S.plays.some(x => x.id === p.id)) await savePlay(p); S.plays.sort((a, b) => b.ts - a.ts);
   for (const k of ['folders', 'lists', 'fields']) { S[k] = merge(S[k], d[k]); await kv(k); } return n;
 }

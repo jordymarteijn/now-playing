@@ -1,5 +1,5 @@
 // Beeld: hoezen tekenen voor platen zonder afbeelding, kleur uit een hoes halen, en de plaat zelf.
-import { saveCover } from './db.js';
+import { saveCover, sigOf } from './db.js';
 const PAL = [['#F2B632', '#D7412F', '#17324D', '#F6EBD2'], ['#0F5C5A', '#F0A6B4', '#F7E3C0', '#C2362B'], ['#2B2A6B', '#EE6C4D', '#F4D9C6', '#79B8C8'], ['#E9DCC3', '#3B6E4F', '#E2872F', '#1E2B2A'],
   ['#7A1E3A', '#F3C14B', '#F2E6DC', '#2F6F9F'], ['#B9D3C6', '#1F3A5F', '#E4572E', '#F6E7B9'], ['#1C1B2E', '#B77BD0', '#F5C6A5', '#5BB5A2'], ['#D9502E', '#F8D9B0', '#26413C', '#F2A541']];
 const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -36,7 +36,7 @@ export async function colorOf(blob) {
 export const inkOn = hex => { const n = parseInt((hex || '#345').slice(1), 16), f = v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; return .2126 * f(n >> 16) + .7152 * f(n >> 8 & 255) + .0722 * f(n & 255) > .22 ? '#13201c' : '#fffaf0'; };
 export async function setCover(rec, blob) {
   if (!blob) blob = await sleeve(rec.artist || 'Onbekend', rec.title || 'Zonder titel'), rec.gen = true; else rec.gen = false;
-  rec.color = await colorOf(blob); const k = 'c-' + rec.id; await saveCover(k, blob); rec.cover = k; return rec;
+  rec.color = await colorOf(blob); const k = 'c-' + rec.id; await saveCover(k, blob, sigOf(rec)); rec.cover = k; return rec;
 }
 export async function shrink(file, n = 900) {
   const im = await createImageBitmap(file, { imageOrientation: 'from-image' }), s = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = Math.min(n, s);

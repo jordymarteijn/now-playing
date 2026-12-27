@@ -54,7 +54,7 @@ function tick() {
 export const name = s => /^[A-Z]{1,2}$/.test(s) ? 'kant ' + s : s === 'Schijf' ? 'de schijf' : s.toLowerCase();
 export function view() {
   const p = P(), r = S.recs.get(p.rid), T = tr(p), s = sides(r);
-  return h`<section class="pl"><div class="deckw"><div id="deck" class="deck f${r.fmt === '7"' ? '45' : '33'}"><div class="plat"><div class="rec" id="rec"></div></div><div class="arm" id="arm"><i></i></div><b class="pivot"></b></div></div>
+  return h`<section class="pl"><div class="deckw"><div id="deck" class="deck f${r.fmt === '7"' ? '45' : '33'}"><div class="plat"><div class="rec" id="rec"></div></div><div class="arm" id="arm"><i></i></div><b class="pivot"></b></div><div class="plank" aria-hidden="true">NOW PLAYING</div></div>
 <div class="plr"><a class="pall" href="#/r/${r.id}">${r.artist}, <span>${r.title}</span></a><h1 id="pt" aria-live="polite"></h1><p id="ps" class="mut tn"></p><div class="pbar"><i id="pbar"></i></div>
 <div class="ctl"><button class="ib" data-a="pstep" data-d="-1" aria-label="Vorig nummer">${ic('vorige')}</button><button class="pbig" id="pp" data-a="ptoggle"></button><button class="ib" data-a="pstep" data-d="1" aria-label="Volgend nummer">${ic('volgende')}</button>${s.length > 1 ? h`<button class="btn" data-a="pflip">${ic('draai')}Draai om</button>` : ''}</div>
 ${s.length > 1 ? h`<div class="seg" role="group" aria-label="Kant">${s.map(x => h`<button data-a="pside" data-s="${x}" aria-pressed="${String(x === p.side)}">${/^[A-Z]{1,2}$/.test(x) ? 'Kant ' + x : x}</button>`)}</div>` : ''}
