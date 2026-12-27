@@ -124,7 +124,7 @@ export const appleUpc = async c => (await cached('https://itunes.apple.com/looku
 export async function coverBlob(x) {
   const c = []; if (x.mbid) c.push(`${CAA}release/${x.mbid}/front-500`); if (x.rgid) c.push(rgCover(x.rgid, 500));
   const grab = async u => { try { const r = await fetch(u); if (!r.ok) return null; const b = await r.blob(); return b.type.startsWith('image/') || b.size > 2000 ? b : null; } catch { return null; } };
-  if (!x.mbid && x.dimg) c.unshift(x.dimg);
+  if (!x.mbid && x.dimg) c.unshift('https://wsrv.nl/?' + new URLSearchParams({ url: x.dimg, w: 600, output: 'jpg', q: 86 })); // Discogs staat zelf geen ophalen door apps toe
   for (const u of c) { const b = await grab(u); if (b) return b; }
   const a = await apple(x).catch(() => null);
   return a?.artworkUrl100 ? grab(a.artworkUrl100.replace(/\d+x\d+bb/, '600x600bb')) : null;
