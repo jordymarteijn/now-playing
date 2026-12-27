@@ -120,15 +120,15 @@ async function doSearch(t, s, tok) {
   S.searches = [{ t, q: s }, ...S.searches.filter(x => x.q !== s || x.t !== t)].slice(0, 20); kv('searches');
 }
 async function noEan(c) {
-  c = c.replace(/\D/g, ''); const a = await api.appleUpc(c);
-  return a ? empty('Deze barcode is nog niet bekend', `Volgens Apple Music hoort hij bij ${a.collectionName} van ${a.artistName}. Zoek de persing op titel, of vul hem zelf in.`, h`<div class="btns"><a class="btn pri" href="${sHash('persing', a.artistName + ' ' + a.collectionName.replace(/\s*[([].*$/, ''))}">Zoek op titel</a><button class="btn" data-a="manual" data-e="${c}" data-ar="${a.artistName}" data-ti="${a.collectionName}">Vul zelf in</button></div>`)
-    : empty('Deze barcode is nog niet bekend', 'Zoek de plaat op artiest en titel, of op het catalogusnummer op de rug van de hoes. Je kunt hem ook zelf invullen.', h`<div class="btns"><a class="btn pri" href="#/zoek">Zoek op titel</a><button class="btn" data-a="manual" data-e="${c}">Vul zelf in</button></div>`);
+  c = c.replace(/\D/g, ''); last.ean = c; const a = await api.appleUpc(c);
+  return a ? empty('Deze barcode is nog niet bekend', `Barcode ${c} is goed gelezen, maar staat nog niet in de database. Volgens Apple Music hoort hij bij ${a.collectionName} van ${a.artistName}. Zoek de persing op titel, of vul hem zelf in.`, h`<div class="btns"><a class="btn pri" href="${sHash('persing', a.artistName + ' ' + a.collectionName.replace(/\s*[([].*$/, ''))}">Zoek op titel</a><button class="btn" data-a="manual" data-e="${c}" data-ar="${a.artistName}" data-ti="${a.collectionName}">Vul zelf in</button></div>`)
+    : empty('Deze barcode is nog niet bekend', `Barcode ${c} is goed gelezen, maar staat nog niet in de database. Zoek de plaat op artiest en titel en voeg hem toe. De barcode wordt er dan bij bewaard, zodat de app hem voortaan herkent.`, h`<div class="btns"><a class="btn pri" href="#/zoek">Zoek op titel</a><button class="btn" data-a="manual" data-e="${c}">Vul zelf in</button></div>`);
 }
 const nores = s => empty('Niets gevonden', `Voor "${s}" is er geen treffer. Probeer minder woorden of een andere tab, of vul de plaat zelf in.`, h`<button class="btn" data-a="manual">${ic('pen')}Plaat zelf invullen</button>`);
 
 const asRec = (x, st) => { const { packaging, status, dis, mfmt, type, rels, more, sec, ...r } = x; return { genres: [], tracks: [], label: '', catno: '', barcode: '', country: '', fmt: 'LP', qty: 1, ...r, id: uid(), st, vinyl: 'zwart', folder: flt.folder && flt.folder !== '-' && st === 'col' ? flt.folder : '', lists: [], rating: 0, media: '', sleeve: '', notes: '', cf: {}, added: Date.now() }; };
 async function addRel(x, st) {
-  const r = asRec(x, st); await setCover(r); r.gen = true; await saveRec(r);
+  const r = asRec(x, st); if (last.ean && !r.barcode) r.barcode = last.ean; last.ean = ''; await setCover(r); r.gen = true; await saveRec(r);
   toast(st === 'col' ? 'In je collectie gezet' : 'Op je verlanglijst gezet', ['Bekijk', () => location.hash = link('r', r.id)]); draw(true);
   api.coverBlob(r).then(async b => { if (b && S.recs.has(r.id)) { await setCover(S.recs.get(r.id), b); await saveRec(S.recs.get(r.id)); if (location.hash === link('r', r.id)) draw(true); } }).catch(() => {});
   navigator.storage?.persist?.(); return r;
@@ -231,6 +231,7 @@ async function apple(r) {
 }
 async function gallery(id) { const d = sheet("Foto's van de hoes", wait(), { wide: 1 }), b = $('.sb', d); try { const g = await api.gallery(id); b.innerHTML = h`<div class="gal">${g.map(x => h`<button data-a="big" data-u="${x.big}">${img(x.th)}<small>${x.t}</small></button>`)}</div>`.s; } catch (e) { b.innerHTML = h`<p>${navigator.onLine ? 'Van deze persing staan er nog geen foto\'s in het archief.' : e.message}</p>`.s; } }
 function scanned(c) {
+  last.ean = '';
   const z = s => (s || '').replace(/^0+/, ''), mine = [...S.recs.values()].filter(r => r.st !== 'sold' && z(r.barcode) && z(r.barcode) === z(c));
   if (!mine.length) return location.hash = sHash('persing', c);
   sheet(mine.some(r => r.st === 'col') ? 'Deze heb je al' : 'Deze zoek je!', h`<ul class="rows">${mine.map(rowRec)}</ul><div class="btns"><a class="btn" href="${sHash('persing', c)}">Zoek andere persingen</a></div>`);
