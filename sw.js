@@ -1,4 +1,4 @@
-const V = 'np-v3', IMG = 'np-img', MAX = 700;
+const V = 'np-v4', IMG = 'np-img', MAX = 700;
 const SHELL = ['./', 'index.html', 'app.css', 'manifest.webmanifest', 'js/app.js', 'js/ui.js', 'js/db.js', 'js/api.js', 'js/art.js', 'js/scan.js', 'js/play.js', 'js/io.js', 'js/demo.js', 'lib/zxing.js', 'lib/zxing_reader.wasm', 'fonts/anybody.woff2', 'fonts/anybody-ext.woff2', 'fonts/hanken.woff2', 'fonts/hanken-ext.woff2', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('np-v') && x !== V).map(x => caches.delete(x)))).then(() => self.clients.claim())));

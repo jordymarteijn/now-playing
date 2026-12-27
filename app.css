@@ -91,4 +91,4 @@ section p+p{margin-top:8px}.inl{display:flex;gap:8px;margin-top:14px}.inl input{
 @media(max-height:480px){#tabs span{display:none}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
 p+.btn{margin-top:14px}.cell .bd{border-radius:9px;line-height:1.25}
-@media(min-width:700px) and (max-width:1199px){.hero{gap:84px;padding:32px 28px}.pull{width:26vw}}
+@media(min-width:700px) and (max-width:1199px){.hero{gap:84px;padding:32px 28px}.pull{width:26vw}.pull.open .pd{transform:translateX(37%)}}
