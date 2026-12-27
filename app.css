@@ -126,3 +126,4 @@ html[data-label=hout] #tabs a[aria-current]{background:url(img/ahorn.webp) 40% 3
 @media(min-width:1000px){[data-label=hout] .deck{--R:min(14.5vw,31dvh,240px)}}
 .cam p{bottom:auto;top:12px}.cam .cb{position:absolute;right:12px;bottom:12px;display:flex;gap:8px}.cam .cb button{min-width:48px;height:44px;padding:0 14px;border-radius:22px;background:#000a;color:#fff;font-weight:700;text-align:center}.cam .cb [aria-pressed=true]{background:#fff;color:#000}.cam-t{margin-top:10px}
 .alb{position:relative;min-width:0}.alb>.ib{position:absolute;right:8px;top:8px}
+.rh.dg{margin-top:26px}

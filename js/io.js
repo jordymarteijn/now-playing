@@ -18,7 +18,7 @@ export const csv = rs => { const C = [...COL, ...S.fields.map(f => [f.name, r =>
 const b64 = b => new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b); });
 export async function backup() {
   const covers = {}; for (const c of await all('covers')) covers[c.k] = await b64(c.b);
-  const { lb, ...set } = S.set; // het persoonlijke ListenBrainz-token gaat niet mee
+  const { lb, dg, ...set } = S.set; // het persoonlijke ListenBrainz-token gaat niet mee
   const ok = await send(`now-playing-${day(Date.now())}.json`, 'application/json', JSON.stringify({ app: 'now-playing', v: 1, recs: [...S.recs.values()], plays: S.plays, folders: S.folders, lists: S.lists, fields: S.fields, set, covers }));
   if (ok) { S.set.backup = Date.now(); kv('set'); } return ok;
 }
@@ -59,7 +59,7 @@ export async function enrich(ids, onstep) {
   try { for (const id of ids) { if (job.stop) break; const r = S.recs.get(id); if (r) { try { if (await enrichOne(r)) job.hit++; } catch (e) { if (!navigator.onLine) { toast(e.message); break; } } } job.n++; onstep?.(job); } } finally { const j = job; job = null; onstep?.({ ...j, done: true }); }
 }
 export async function enrichOne(r) {
-  let x = null; if (r.mbid) x = await api.release(r.mbid);
+  let x = null; if (r.mbid || r.did) x = await api.release(r.mbid || 'dg-' + r.did);
   else { const vin = /LP|"/.test(r.fmt), tries = [r.barcode, r.catno && r.catno + ' ' + r.artist, r.artist + ' ' + r.title].filter(Boolean); for (const t of tries) { const { list } = await api.searchReleases(t, { vinyl: vin }); const c = list.find(l => l.title.toLowerCase() === r.title.toLowerCase()) || (t === r.barcode ? list[0] : null); if (c) { x = await api.release(c.mbid); break; } } }
   if (x) { for (const k of ['mbid', 'rgid', 'artistId', 'labelId', 'sort', 'year', 'label', 'catno', 'country', 'barcode']) if (!r[k]) r[k] = x[k]; if (!r.tracks?.length) r.tracks = x.tracks; if (!r.genres?.length) r.genres = x.genres; }
   if (!r.own && r.gen) { const b = await api.coverBlob(r); if (b) await setCover(r, b); }

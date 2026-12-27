@@ -1,5 +1,5 @@
 // Muziekgegevens uit open bronnen: MusicBrainz, Cover Art Archive, Wikipedia en Apple's openbare catalogus.
-import { get, put } from './db.js';
+import { S, get, put } from './db.js';
 const MB = 'https://musicbrainz.org/ws/2/', CAA = 'https://coverartarchive.org/';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let chain = Promise.resolve(), last = 0;
@@ -64,6 +64,7 @@ export const searchLabels = async s => (await q('label', { query: terms(s, ['lab
 
 const topGenres = (...xs) => { for (const x of xs) if (x?.length) return [...x].sort((a, b) => b.count - a.count).slice(0, 4).map(g => g.name); return []; };
 export async function release(id, o) {
+  if (id.startsWith('dg-')) return dgRelease(id.slice(3), o);
   const r = await q('release/' + id, { inc: 'recordings+artist-credits+labels+release-groups+media+genres+url-rels' }, o);
   const x = slim(r); x.genres = topGenres(r['release-group']?.genres, r.genres, r['artist-credit']?.[0]?.artist?.genres); x.tracks = [];
   for (const m of r.media || []) for (const t of m.tracks || []) {
@@ -106,7 +107,7 @@ export async function gallery(mbid) {
   return d.images.map(i => ({ th: https(i.thumbnails['250'] || i.thumbnails.small), big: https(i.thumbnails['1200'] || i.thumbnails['500'] || i.thumbnails.large || i.image), t: (i.types || []).map(t => NL[t] || t).join(', ') }));
 }
 const https = u => u.replace(/^http:/, 'https:');
-export const coverUrl = (x, s = 250) => x.mbid ? `${CAA}release/${x.mbid}/front-${s}` : x.rgid ? `${CAA}release-group/${x.rgid}/front-${s}` : '';
+export const coverUrl = (x, s = 250) => x.thumb && !x.mbid ? (s > 250 ? x.dimg || x.thumb : x.thumb) : x.mbid ? `${CAA}release/${x.mbid}/front-${s}` : x.rgid ? `${CAA}release-group/${x.rgid}/front-${s}` : '';
 export const rgCover = (id, s = 250) => `${CAA}release-group/${id}/front-${s}`;
 
 const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)|\[.*?\]/g, '').replace(/^the /, '').replace(/[^a-z0-9]/g, '');
@@ -123,6 +124,7 @@ export const appleUpc = async c => (await cached('https://itunes.apple.com/looku
 export async function coverBlob(x) {
   const c = []; if (x.mbid) c.push(`${CAA}release/${x.mbid}/front-500`); if (x.rgid) c.push(rgCover(x.rgid, 500));
   const grab = async u => { try { const r = await fetch(u); if (!r.ok) return null; const b = await r.blob(); return b.type.startsWith('image/') || b.size > 2000 ? b : null; } catch { return null; } };
+  if (!x.mbid && x.dimg) c.unshift(x.dimg);
   for (const u of c) { const b = await grab(u); if (b) return b; }
   const a = await apple(x).catch(() => null);
   return a?.artworkUrl100 ? grab(a.artworkUrl100.replace(/\d+x\d+bb/, '600x600bb')) : null;
@@ -132,3 +134,35 @@ export async function listen(token, type, payload) {
   if (!r.ok) throw new NetError('ListenBrainz gaf fout ' + r.status + '.');
 }
 export async function lbCheck(token) { const r = await fetch('https://api.listenbrainz.org/1/validate-token', { headers: { Authorization: 'Token ' + token } }); const d = await r.json(); return d.valid ? d.user_name : null; }
+
+// ---------- Discogs (optioneel, met een gratis persoonlijk token) ----------
+async function dg(path, p = {}, { days = 7, force } = {}) {
+  const url = 'https://api.discogs.com/' + path + '?' + new URLSearchParams(p), c = await get('cache', url).catch(() => null);
+  if (c && !force && Date.now() - c.t < days * 864e5) return c.d;
+  let r = null; const tk = S.set.dg;
+  for (const go of [() => fetch(url, { headers: { Authorization: 'Discogs token=' + tk } }), () => fetch(url + '&token=' + encodeURIComponent(tk))]) { try { r = await go(); break; } catch { /* sommige browsers mogen de koptekst niet meesturen */ } }
+  if (r?.ok) { const d = await r.json(); put('cache', { u: url, t: Date.now(), d }).catch(() => {}); return d; }
+  if (c) return c.d;
+  throw new NetError(!r ? 'Discogs geeft geen antwoord. Controleer je verbinding en je Discogs-token bij Instellingen.' : r.status === 401 ? 'Discogs accepteert je token niet. Maak een nieuw token en vul het in bij Instellingen.' : r.status === 429 ? 'Discogs vraagt even rust. Probeer het over een minuut opnieuw.' : 'Discogs gaf fout ' + r.status + '.');
+}
+const dname = n => (n || '').replace(/ \(\d+\)$/, '').replace(/\*$/, '');
+const COLORS = [[/\b(red|ruby)\b/i, 'rood'], [/orange/i, 'oranje'], [/yellow/i, 'geel'], [/green/i, 'groen'], [/blue/i, 'blauw'], [/purple|violet/i, 'paars'], [/pink|magenta/i, 'roze'], [/white|cream/i, 'wit'], [/clear|transparent/i, 'transparant'], [/gold/i, 'goud']];
+function dfmt(F = []) { const f = F.find(x => /vinyl|shellac|flexi/i.test(x.name)) || F[0] || {}, D = (f.descriptions || []).join(' '), n = +f.qty || 1, t = f.text || '';
+  const fmt = /vinyl|shellac|flexi/i.test(f.name || '') ? /7"/.test(D) ? '7"' : /10"/.test(D) ? '10"' : /LP/.test(D) ? 'LP' : /12"/.test(D) ? '12"' : 'LP' : /CD/i.test(f.name || '') ? 'CD' : /cass/i.test(f.name || '') ? 'MC' : /file/i.test(f.name || '') ? 'Digitaal' : f.name || 'LP';
+  return { fmt, qty: n, mfmt: f.name || '', dis: t, vinyl: COLORS.find(c => c[0].test(t))?.[1] || 'zwart' }; }
+export async function searchDiscogs(s, { vinyl, mode, ean } = {}) {
+  const base = { type: 'release', per_page: 50 }, z = s.replace(/\D/g, ''); if (vinyl && !ean) base.format = 'Vinyl'; let l = [];
+  for (const p of ean ? [...new Set([z, z.replace(/^0+/, '')])].map(barcode => ({ barcode })) : [mode === 'catno' ? { catno: s } : { q: s }]) { l = (await dg('database/search', { ...base, ...p })).results || []; if (l.length) break; }
+  return l.map(r => { const i = r.title.indexOf(' - '), f = dfmt(r.formats || [{ name: r.format?.[0], descriptions: r.format }]); return { mbid: '', did: r.id, artist: i < 0 ? '' : r.title.slice(0, i).split(', ').map(dname).join(', '), title: i < 0 ? r.title : r.title.slice(i + 3), year: +r.year || null, land: r.country || '', label: r.label?.[0] || '', catno: r.catno || '', thumb: r.thumb || '', dimg: r.cover_image || '', ...f }; });
+}
+const secs = d => (d || '').split(':').reduce((a, x) => a * 60 + (+x || 0), 0) * 1000;
+async function dgRelease(id, o) {
+  const r = await dg('releases/' + id, { curr_abbr: 'EUR' }, { days: 30, ...o }), ac = a => (a || []).map((x, i, A) => (dname(x.anv || x.name)) + (i < A.length - 1 ? (/^[,;]/.test(x.join || ',') ? '' : ' ') + (x.join || ',') + ' ' : '')).join(''), li = r.labels?.[0] || {}, im = r.images?.find(x => x.type === 'primary') || r.images?.[0], tracks = [];
+  const add = t => { if (t.type_ === 'heading') return; if (t.sub_tracks?.length && !t.position) return t.sub_tracks.forEach(add); const p = t.position || String(tracks.length + 1), v = p.match(/^([A-Z]{1,2})\d*[a-z]?$/), cd = p.match(/^(?:CD)?(\d+)[-.]\d+/); tracks.push({ p, side: v ? v[1] : cd ? 'Schijf ' + cd[1] : 'Schijf', t: t.title, len: secs(t.duration), a: t.artists ? ac(t.artists) : '' }); };
+  (r.tracklist || []).forEach(add); const a0 = r.artists?.[0];
+  return { mbid: '', did: r.id, rgid: '', artist: ac(r.artists), sort: '', title: r.title, year: r.year || null, oyear: null, land: r.country || '', country: '', label: dname(li.name), catno: li.catno === 'none' ? '' : li.catno || '', barcode: (r.identifiers || []).find(x => x.type === 'Barcode')?.value.replace(/\D/g, '') || '', genres: [...(r.styles || []), ...(r.genres || [])].slice(0, 4).map(g => g.toLowerCase()), tracks, thumb: im?.uri150 || r.thumb || '', dimg: im?.uri || '', ...dfmt(r.formats) };
+}
+// Koppelt een Discogs-plaat aan hetzelfde album in MusicBrainz, voor hoes, artiestpagina en andere persingen.
+export async function linkAlbum(r) { const l = await searchAlbums(r.artist + ' ' + r.title.replace(/\(.*?\)/g, '')), g = l.find(x => norm(x.title) === norm(r.title) && norm(x.artist) === norm(r.artist)); if (g) Object.assign(r, { rgid: g.rgid, artistId: g.artistId, sort: g.sort, oyear: g.year }); return !!g; }
+export const market = id => dg('marketplace/stats/' + id, { curr_abbr: 'EUR' }, { days: .5 });
+export async function dgCheck(token) { const old = S.set.dg; S.set.dg = token; try { return (await dg('oauth/identity', {}, { force: true })).username; } finally { S.set.dg = old; } }
