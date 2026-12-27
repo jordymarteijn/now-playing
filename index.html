@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="nl" data-mode="light" data-label="groen">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Now Playing</title>
+<meta name="description" content="Je platencollectie en verlanglijst, offline op je eigen apparaat.">
+<meta name="theme-color" content="#dfe9e1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Now Playing">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<nav id="tabs" aria-label="Hoofdmenu">
+<a class="logo" href="#/collectie"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="var(--ink)"/><circle cx="16" cy="16" r="6.500" fill="var(--acc)"/><circle cx="16" cy="16" r="1.300" fill="var(--bg)"/></svg>Now Playing</a>
+<a href="#/collectie" data-t="collectie"></a><a href="#/verlang" data-t="verlang"></a><a href="#/draai" data-t="draai"></a><a href="#/zoek" data-t="zoek"></a><a href="#/meer" data-t="meer"></a>
+<a class="wo" href="#/stats" data-t="stats"></a><a class="wo" href="#/lijsten" data-t="lijsten"></a><a class="wo" href="#/mappen" data-t="mappen"></a><a class="wo" href="#/verkoop" data-t="verkoop"></a><a class="wo" href="#/logboek" data-t="logboek"></a><a class="wo" href="#/instellingen" data-t="instellingen"></a>
+<div id="folders"></div></nav>
+<main id="view" tabindex="-1"></main>
+<div id="mini" hidden></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<noscript>Now Playing heeft JavaScript nodig.</noscript>
+<script type="module">
+import { ic, h } from './js/ui.js';
+const T = { collectie: ['bak', 'Collectie'], verlang: ['hart', 'Verlanglijst'], draai: ['plaat', 'Draaien'], zoek: ['zoek', 'Zoeken'], meer: ['meer', 'Meer'], stats: ['stat', 'Statistieken'], lijsten: ['lijst', 'Lijsten'], mappen: ['map', 'Mappen'], verkoop: ['geld', 'Te koop'], logboek: ['oor', 'Logboek'], instellingen: ['tandwiel', 'Instellingen'] };
+for (const a of document.querySelectorAll('#tabs [data-t]')) a.innerHTML = h`${ic(T[a.dataset.t][0])}<span>${T[a.dataset.t][1]}</span>`.s;
+import('./js/app.js');
+</script>
+</body>
+</html>

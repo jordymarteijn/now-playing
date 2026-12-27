@@ -1,0 +1,16 @@
+// Verzonnen platen om de app te bekijken; te wissen via Instellingen.
+import { S, saveRec, savePlay, kv, uid } from './db.js';
+import { setCover } from './art.js';
+const D = [['Noordzee Kwartet', 'Eb en vloed', 1964, 'LP', ['jazz', 'cool jazz'], 'zwart', 42], ['Marga Zandstra', 'Laatste tram', 1971, 'LP', ['chanson'], 'zwart', 18], ['The Paper Lanterns', 'Slow Orbit', 1978, 'LP', ['soft rock'], 'geel', 24.5], ['Kosmodroom', 'Halte Maan', 1982, 'LP', ['synth-pop', 'electronic'], 'blauw', 65], ['Kosmodroom', 'Satelliet', 1983, '7"', ['synth-pop'], 'zwart', 7.5], ['Ada Winterberg', 'Hours', 1969, 'LP', ['folk'], 'zwart', 31], ['De Veermannen', 'Overkant', 1975, 'LP', ['folk', 'levenslied'], 'zwart', 9], ['Velvet Harbour', 'Undertow', 1991, 'LP', ['shoegaze', 'indie rock'], 'transparant', 88], ['Velvet Harbour', 'Glass Weather', 1994, 'LP', ['shoegaze'], 'zwart', 54], ['Soul Mechanics', 'Grease & Honey', 1973, 'LP', ['soul', 'funk'], 'oranje', 72], ['Soul Mechanics', 'Workshop', 1974, '7"', ['funk'], 'zwart', 12], ['Ingrid Solheim', 'Nordlys', 2008, 'LP', ['jazz', 'ambient'], 'wit', 27], ['Tide Tables', 'Low Water', 2016, 'LP', ['indie rock'], 'groen', 22], ['Bram Okkerse', 'Zilt', 2021, 'LP', ['jazz'], 'zwart', 25], ['Radio Polder', 'Lange golf', 1986, '7"', ['new wave'], 'rood', 15], ['Quartz Children', 'Midnight Arcade', 1984, '12"', ['electronic', 'electro'], 'zwart', 36]];
+const W = [['Velvet Harbour', 'Drift', 1996, 'LP', ['shoegaze'], 'zwart', 60], ['Kosmodroom', 'Terugkeer', 1985, 'LP', ['synth-pop'], 'zwart', 40]];
+const T = ['Openingstijd', 'Halverwege', 'De brief', 'Zuidwest 6', 'Neonlicht', 'Stil water', 'Terug naar huis', 'Lange schaduw', 'Laatste ronde', 'Coda'];
+export async function fill() {
+  const f = { id: uid(), name: 'Woonkamer' }, g = { id: uid(), name: 'Singles' }, ids = []; S.folders.push(f, g); await kv('folders'); let n = 0;
+  for (const [st, L] of [['col', D], ['want', W]]) for (const [artist, title, year, fmt, genres, vinyl, value] of L) {
+    const s = fmt === 'LP' ? 5 : 1, tracks = []; let k = n; for (const side of ['A', 'B']) for (let i = 0; i < s; i++) tracks.push({ p: s > 1 ? side + (i + 1) : side, side, t: s > 1 ? T[(k++ * 3) % 10] : side === 'A' ? title : 'Instrumentaal', len: (150 + (k * 47 + i * 31) % 190) * 1000, a: '' });
+    const r = { id: uid(), demo: true, st, artist, title, sort: '', year, fmt, qty: 1, genres, vinyl, label: ['Kade Platen', 'Lantaarn', 'Meridiaan'][n % 3], catno: 'NP ' + (1001 + n * 37), barcode: '', country: 'NL', tracks, folder: st === 'want' ? '' : fmt === '7"' ? g.id : f.id, lists: [], rating: st === 'want' ? 0 : 3 + n % 3, media: 'VG+', sleeve: 'VG', notes: '', cf: {}, added: Date.now() - (16 - n) * 41 * 864e5, paid: Math.round(value * .6), value: st === 'col' ? value : null, maxp: st === 'want' ? value : null, vhist: [{ d: Date.now() - 4e10, v: value * .7 }, { d: Date.now() - 2e10, v: value * .85 }, { d: Date.now() - 1e9, v: value }] };
+    await setCover(r); await saveRec(r); if (st === 'col') ids.push(r); n++;
+  }
+  for (let i = 0; i < 9; i++) { const r = ids[(i * i) % 13], ts = Date.now() - i * 5.3 * 864e5 - 36e5 * (i + 2); await savePlay({ id: uid(), rid: r.id, ts, artist: r.artist, title: r.title, tracks: r.tracks.map(t => ({ t: t.t, ts })) }); }
+  S.plays.sort((a, b) => b.ts - a.ts);
+}

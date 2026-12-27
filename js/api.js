@@ -1,0 +1,130 @@
+// Muziekgegevens uit open bronnen: MusicBrainz, Cover Art Archive, Wikipedia en Apple's openbare catalogus.
+import { get, put } from './db.js';
+const MB = 'https://musicbrainz.org/ws/2/', CAA = 'https://coverartarchive.org/';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let chain = Promise.resolve(), last = 0;
+export class NetError extends Error {}
+
+async function raw(url, tries = 4) {
+  for (let i = 0; ; i++) {
+    let r = null;
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), 15000);
+    try { r = await fetch(url, { signal: ac.signal, headers: { Accept: 'application/json' } }); } catch { /* netwerkfout of time-out */ } finally { clearTimeout(t); }
+    if (r?.ok) return r.json();
+    if (r && r.status !== 503 && r.status !== 429 && r.status < 500) throw new NetError(r.status === 404 ? 'Niet gevonden.' : 'De muziekdatabase gaf fout ' + r.status + '.');
+    if (i >= tries - 1 || !navigator.onLine) throw new NetError(navigator.onLine ? 'De muziekdatabase is nu druk. Probeer het over een minuut opnieuw.' : 'Je bent offline. Eerder bekeken pagina\'s en je collectie werken wel.');
+    await sleep(1300 * 2 ** i);
+  }
+}
+// MusicBrainz staat gemiddeld één verzoek per seconde toe: alles gaat door één rij.
+function queued(url) {
+  const p = chain.then(async () => { const w = last + 1100 - Date.now(); if (w > 0) await sleep(w); last = Date.now(); try { return await raw(url); } finally { last = Date.now(); } });
+  chain = p.catch(() => {}); return p;
+}
+async function cached(url, { days = 30, force = false, mb = true } = {}) {
+  const c = await get('cache', url).catch(() => null);
+  if (c && !force && Date.now() - c.t < days * 864e5) return c.d;
+  try { const d = await (mb ? queued(url) : raw(url, 2)); put('cache', { u: url, t: Date.now(), d }).catch(() => {}); return d; }
+  catch (e) { if (c) return c.d; throw e; }
+}
+const q = (path, p, o) => cached(MB + path + '?' + new URLSearchParams({ ...p, fmt: 'json' }), o);
+const lu = s => s.replace(/([+\-!(){}\[\]^"~*?:\\/]|&&|\|\|)/g, '\\$1');
+const terms = (s, f) => s.trim().split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).map(w => '(' + f.map(x => `${x}:${lu(w)}`).join(' OR ') + ')').join(' AND ');
+
+export const isVinyl = f => /vinyl|shellac|flexi/i.test(f || '');
+export function fmtOf(media = []) {
+  const n = media.length, f = media.map(m => m.format || '').find(Boolean) || '';
+  if (/7"/.test(f)) return ['7"', n]; if (/10"/.test(f)) return ['10"', n];
+  if (isVinyl(f)) return [media[0]?.['track-count'] <= 3 && /12"/.test(f) && n === 1 ? '12"' : 'LP', n];
+  if (/cd/i.test(f)) return ['CD', n]; if (/cassette/i.test(f)) return ['MC', n]; if (/digital/i.test(f)) return ['Digitaal', n];
+  return [f || 'Onbekend', n];
+}
+export const credit = ac => (ac || []).map(a => (a.name || a.artist?.name) + (a.joinphrase || '')).join('');
+const yr = d => +(d || '').slice(0, 4) || null;
+export function slim(r) { // release -> compacte vorm
+  const li = r['label-info']?.[0], [fmt, qty] = fmtOf(r.media), rg = r['release-group'];
+  return { mbid: r.id, rgid: rg?.id, title: r.title, dis: r.disambiguation || '', artist: credit(r['artist-credit']), artistId: r['artist-credit']?.[0]?.artist?.id,
+    sort: r['artist-credit']?.[0]?.artist?.['sort-name'] || '', year: yr(r.date), oyear: yr(rg?.['first-release-date']), country: r.country || '', barcode: r.barcode || '', label: li?.label?.name || '', labelId: li?.label?.id, catno: li?.['catalog-number'] || '',
+    fmt, qty, mfmt: r.media?.[0]?.format || '', type: rg?.['primary-type'] || '' };
+}
+export async function searchReleases(s, { vinyl, mode } = {}) {
+  let Q; const digits = s.replace(/[\s-]/g, '');
+  if (mode === 'catno') Q = `catno:"${lu(s)}" OR catno:${lu(digits)}`;
+  else if (/^\d{8,14}$/.test(digits)) { const b = digits.replace(/^0+/, ''); Q = [...new Set([digits, b, '0' + b, '00' + b])].map(x => 'barcode:' + x).join(' OR '); }
+  else Q = terms(s, ['release', 'artist', 'label', 'catno']);
+  const d = await q('release', { query: Q, limit: 100 }, { days: 7 });
+  let l = (d.releases || []).map(slim); const n = l.length;
+  if (vinyl) l = l.filter(x => isVinyl(x.mfmt));
+  return { list: l, hidden: n - l.length };
+}
+export const searchAlbums = async s => ((await q('release-group', { query: terms(s, ['releasegroup', 'artist']), limit: 50 }, { days: 7 }))['release-groups'] || []).map(albumSlim);
+export const albumSlim = g => ({ rgid: g.id, title: g.title, artist: credit(g['artist-credit']), artistId: g['artist-credit']?.[0]?.artist?.id, sort: g['artist-credit']?.[0]?.artist?.['sort-name'] || '', year: yr(g['first-release-date']), type: g['primary-type'] || 'Overig', sec: g['secondary-types'] || [] });
+export const searchArtists = async s => (await q('artist', { query: terms(s, ['artist', 'alias']), limit: 30 }, { days: 7 })).artists || [];
+export const searchLabels = async s => (await q('label', { query: terms(s, ['label', 'alias']), limit: 30 }, { days: 7 })).labels || [];
+
+const topGenres = (...xs) => { for (const x of xs) if (x?.length) return [...x].sort((a, b) => b.count - a.count).slice(0, 4).map(g => g.name); return []; };
+export async function release(id, o) {
+  const r = await q('release/' + id, { inc: 'recordings+artist-credits+labels+release-groups+media+genres+url-rels' }, o);
+  const x = slim(r); x.genres = topGenres(r['release-group']?.genres, r.genres, r['artist-credit']?.[0]?.artist?.genres); x.tracks = [];
+  for (const m of r.media || []) for (const t of m.tracks || []) {
+    const num = String(t.number || t.position), v = num.match(/^([A-Z]{1,2})\d*$/i);
+    x.tracks.push({ p: num, side: v ? v[1].toUpperCase() : (r.media.length > 1 ? 'Schijf ' + m.position : 'Schijf'), t: t.title, len: t.length || t.recording?.length || 0, a: credit(t['artist-credit']) !== x.artist ? credit(t['artist-credit']) : '' });
+  }
+  x.packaging = r.packaging || ''; x.status = r.status || ''; return x;
+}
+export async function album(id, o) {
+  const g = await q('release-group/' + id, { inc: 'artist-credits+genres' }, o), a = albumSlim(g);
+  a.genres = topGenres(g.genres);
+  const d = await q('release', { 'release-group': id, inc: 'media+labels+artist-credits', limit: 100 }, o);
+  a.rels = (d.releases || []).map(slim).sort((x, y) => (x.year || 9999) - (y.year || 9999)); a.more = (d['release-count'] || 0) - a.rels.length;
+  return a;
+}
+async function wiki(rels) {
+  const wd = rels?.find(r => r.type === 'wikidata')?.url?.resource?.match(/Q\d+/)?.[0]; if (!wd) return {};
+  try {
+    const e = (await cached(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${wd}&props=claims|sitelinks&format=json&origin=*`, { mb: false, days: 90 })).entities[wd];
+    const pics = ['P18', 'P154'].flatMap(p => (e.claims?.[p] || []).map(c => c.mainsnak?.datavalue?.value)).filter(Boolean).slice(0, 6).map(f => 'https://commons.wikimedia.org/wiki/Special:FilePath/' + encodeURIComponent(f) + '?width=900');
+    const out = { pics };
+    for (const l of ['nl', 'en']) { const s = e.sitelinks?.[l + 'wiki']?.title; if (!s) continue;
+      const d = await cached(`https://${l}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(s.replace(/ /g, '_'))}`, { mb: false, days: 90 }).catch(() => null);
+      if (d?.extract) { out.bio = d.extract; out.url = d.content_urls?.desktop?.page; break; } }
+    return out;
+  } catch { return {}; }
+}
+export async function artist(id, o) {
+  const a = await q('artist/' + id, { inc: 'url-rels+genres' }, o); let g = [], n = 1;
+  for (let off = 0; off < n && off < 500; off += 100) { const d = await q('release-group', { artist: id, inc: 'artist-credits', limit: 100, offset: off }, o); n = d['release-group-count']; g.push(...d['release-groups']); }
+  return { id, name: a.name, dis: a.disambiguation || '', area: a.area?.name || '', from: yr(a['life-span']?.begin), to: a['life-span']?.ended ? yr(a['life-span']?.end) : null, genres: topGenres(a.genres), albums: g.map(albumSlim), wiki: await wiki(a.relations) };
+}
+export async function label(id, o) {
+  const a = await q('label/' + id, { inc: 'url-rels' }, o), d = await q('release', { label: id, inc: 'artist-credits+media+labels+release-groups', limit: 100 }, o);
+  return { id, name: a.name, dis: a.disambiguation || '', area: a.area?.name || '', from: yr(a['life-span']?.begin), rels: d.releases.map(slim), count: d['release-count'], wiki: await wiki(a.relations) };
+}
+export async function gallery(mbid) {
+  const d = await cached(CAA + 'release/' + mbid, { mb: false, days: 90 });
+  const NL = { Front: 'Voorkant', Back: 'Achterkant', Booklet: 'Boekje', Medium: 'Label', Spine: 'Rug', Tray: 'Binnenkant', Sticker: 'Sticker', Liner: 'Binnenhoes', Poster: 'Poster', Obi: 'Obi' };
+  return d.images.map(i => ({ th: https(i.thumbnails['250'] || i.thumbnails.small), big: https(i.thumbnails['1200'] || i.thumbnails['500'] || i.thumbnails.large || i.image), t: (i.types || []).map(t => NL[t] || t).join(', ') }));
+}
+const https = u => u.replace(/^http:/, 'https:');
+export const coverUrl = (x, s = 250) => x.mbid ? `${CAA}release/${x.mbid}/front-${s}` : x.rgid ? `${CAA}release-group/${x.rgid}/front-${s}` : '';
+export const rgCover = (id, s = 250) => `${CAA}release-group/${id}/front-${s}`;
+
+const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)|\[.*?\]/g, '').replace(/^the /, '').replace(/[^a-z0-9]/g, '');
+export async function apple(x) { // zoek hetzelfde album in Apple Music
+  const d = await cached('https://itunes.apple.com/search?' + new URLSearchParams({ term: `${x.artist} ${x.title}`, entity: 'album', country: 'nl', limit: 15 }), { mb: false, days: 60 });
+  const A = norm(x.artist), T = norm(x.title);
+  return (d.results || []).find(r => norm(r.collectionName) === T && norm(r.artistName) === A) || (d.results || []).find(r => { const t = norm(r.collectionName), a = norm(r.artistName); return T && (t.startsWith(T) || T.startsWith(t) && t.length > 3) && (a.includes(A) || A.includes(a)); }) || null;
+}
+export const appleTracks = async id => (await cached('https://itunes.apple.com/lookup?' + new URLSearchParams({ id, entity: 'song', country: 'nl' }), { mb: false, days: 60 })).results.filter(r => r.wrapperType === 'track');
+export async function coverBlob(x) {
+  const c = []; if (x.mbid) c.push(`${CAA}release/${x.mbid}/front-500`); if (x.rgid) c.push(rgCover(x.rgid, 500));
+  const grab = async u => { try { const r = await fetch(u); if (!r.ok) return null; const b = await r.blob(); return b.type.startsWith('image/') || b.size > 2000 ? b : null; } catch { return null; } };
+  for (const u of c) { const b = await grab(u); if (b) return b; }
+  const a = await apple(x).catch(() => null);
+  return a?.artworkUrl100 ? grab(a.artworkUrl100.replace(/\d+x\d+bb/, '600x600bb')) : null;
+}
+export async function listen(token, type, payload) {
+  const r = await fetch('https://api.listenbrainz.org/1/submit-listens', { method: 'POST', headers: { Authorization: 'Token ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify({ listen_type: type, payload }) });
+  if (!r.ok) throw new NetError('ListenBrainz gaf fout ' + r.status + '.');
+}
+export async function lbCheck(token) { const r = await fetch('https://api.listenbrainz.org/1/validate-token', { headers: { Authorization: 'Token ' + token } }); const d = await r.json(); return d.valid ? d.user_name : null; }
