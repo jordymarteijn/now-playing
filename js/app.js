@@ -112,10 +112,15 @@ const albCell = a => h`<a class="cell" href="${link('album', a.rgid)}">${img(api
 async function doSearch(t, s, tok) {
   let out; const vin = S.set.vinyl, tog = h`<label class="tgl"><input type="checkbox" data-c="vinyl" ${vin ? raw('checked') : ''}><i></i>Alleen vinyl</label>`;
   if (t === 'album') { const l = await api.searchAlbums(s); out = l.length ? h`<div class="grid">${l.map(albCell)}</div>` : ''; }
-  else if (t === 'persing' || t === 'catno') { const { list, hidden } = await api.searchReleases(s, { vinyl: vin, mode: t }); out = h`<div class="rh"><span>${plural(list.length, 'persing', 'persingen')}${hidden ? `, ${hidden} op andere dragers verborgen` : ''}</span>${tog}</div>${list.length ? h`<ul class="rows">${list.map(relRow)}</ul>` : nores(s)}`; }
+  else if (t === 'persing' || t === 'catno') { const { list, count: total, ean } = await api.searchReleases(s, { vinyl: vin, mode: t }); out = h`<div class="rh"><span>${plural(list.length, 'persing', 'persingen')}${total > list.length ? ` van ${total.toLocaleString('nl-NL')}` : ''}</span>${ean ? '' : tog}</div>${list.length ? h`<ul class="rows">${list.map(relRow)}</ul>` : ean ? await noEan(s) : nores(s)}`; }
   else { const l = await (t === 'artiest' ? api.searchArtists : api.searchLabels)(s); out = l.length ? h`<ul class="rows plain">${l.map(a => h`<li><a class="row" href="${link(t, a.id)}"><span class="mono">${a.name[0]}</span><span><b>${a.name}</b><small>${[a.disambiguation, a.area?.name, a['life-span']?.begin?.slice(0, 4)].filter(Boolean).join(', ')}</small></span></a></li>`)}</ul>` : ''; }
   if (tok !== route) return; $('#res').innerHTML = (out || nores(s)).s;
   S.searches = [{ t, q: s }, ...S.searches.filter(x => x.q !== s || x.t !== t)].slice(0, 20); kv('searches');
+}
+async function noEan(c) {
+  c = c.replace(/\D/g, ''); const a = await api.appleUpc(c);
+  return a ? empty('Deze barcode is nog niet bekend', `Volgens Apple Music hoort hij bij ${a.collectionName} van ${a.artistName}. Zoek de persing op titel, of vul hem zelf in.`, h`<div class="btns"><a class="btn pri" href="${sHash('persing', a.artistName + ' ' + a.collectionName.replace(/\s*[([].*$/, ''))}">Zoek op titel</a><button class="btn" data-a="manual" data-e="${c}" data-ar="${a.artistName}" data-ti="${a.collectionName}">Vul zelf in</button></div>`)
+    : empty('Deze barcode is nog niet bekend', 'Zoek de plaat op artiest en titel, of op het catalogusnummer op de rug van de hoes. Je kunt hem ook zelf invullen.', h`<div class="btns"><a class="btn pri" href="#/zoek">Zoek op titel</a><button class="btn" data-a="manual" data-e="${c}">Vul zelf in</button></div>`);
 }
 const nores = s => empty('Niets gevonden', `Voor "${s}" is er geen treffer. Probeer minder woorden of een andere tab, of vul de plaat zelf in.`, h`<button class="btn" data-a="manual">${ic('pen')}Plaat zelf invullen</button>`);
 
@@ -232,7 +237,7 @@ async function runEnrich(ids) { io.enrich(ids, j => { const e = $('#job'); if (e
 
 // ---------- Acties ----------
 const A = {
-  back: () => history.length > 1 ? history.back() : location.hash = '#/collectie', scan: () => scan(scanned), manual: () => manual(),
+  back: () => history.length > 1 ? history.back() : location.hash = '#/collectie', scan: () => scan(scanned), manual: b => manual({ barcode: b.dataset.e || '', artist: b.dataset.ar || '', title: b.dataset.ti || '' }),
   add: () => menu('Plaat toevoegen', [{ t: 'Scan een barcode', ic: 'scan', f: () => scan(scanned) }, { t: 'Zoek een plaat', ic: 'zoek', f: () => location.hash = '#/zoek' }, { t: 'Vul zelf in', ic: 'pen', f: () => manual() }]),
   vw: b => { S.set.view = b.dataset.v; kv('set'); limit = 200; $$('.vw button').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(true); }, more: () => { limit += 300; refresh(); }, abc: b => { const i = last.list.findIndex(r => letter(r) === b.dataset.l); $('#crate').to(i); },
   filter: b => filterSheet(b.dataset.st), fclear: () => { flt = { q: '', folder: '', fmt: '', genre: '', dec: '' }; if (location.hash.startsWith('#/map')) location.hash = '#/collectie'; else draw(true); },

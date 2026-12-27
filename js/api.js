@@ -5,7 +5,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let chain = Promise.resolve(), last = 0;
 export class NetError extends Error {}
 
-async function raw(url, tries = 4) {
+async function raw(url, tries = 9) {
   for (let i = 0; ; i++) {
     let r = null;
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), 15000);
@@ -13,7 +13,8 @@ async function raw(url, tries = 4) {
     if (r?.ok) return r.json();
     if (r && r.status !== 503 && r.status !== 429 && r.status < 500) throw new NetError(r.status === 404 ? 'Niet gevonden.' : 'De muziekdatabase gaf fout ' + r.status + '.');
     if (i >= tries - 1 || !navigator.onLine) throw new NetError(navigator.onLine ? 'De muziekdatabase is nu druk. Probeer het over een minuut opnieuw.' : 'Je bent offline. Eerder bekeken pagina\'s en je collectie werken wel.');
-    await sleep(1300 * 2 ** i);
+    if (!r && i >= 2) throw new NetError('De muziekdatabase is niet bereikbaar. Controleer je verbinding en probeer het opnieuw.');
+    await sleep(1100 + i * 250); // bij drukte wijst MusicBrainz willekeurig verzoeken af; rustig herhalen helpt
   }
 }
 // MusicBrainz staat gemiddeld één verzoek per seconde toe: alles gaat door één rij.
@@ -52,10 +53,9 @@ export async function searchReleases(s, { vinyl, mode } = {}) {
   if (mode === 'catno') Q = `catno:"${lu(s)}" OR catno:${lu(digits)}`;
   else if (/^\d{8,14}$/.test(digits)) { const b = digits.replace(/^0+/, ''); Q = [...new Set([digits, b, '0' + b, '00' + b])].map(x => 'barcode:' + x).join(' OR '); }
   else Q = terms(s, ['release', 'artist', 'label', 'catno']);
+  const ean = mode !== 'catno' && /^\d{8,14}$/.test(digits); if (ean) vinyl = false; if (vinyl) Q = `(${Q}) AND format:*vinyl*`;
   const d = await q('release', { query: Q, limit: 100 }, { days: 7 });
-  let l = (d.releases || []).map(slim); const n = l.length;
-  if (vinyl) l = l.filter(x => isVinyl(x.mfmt));
-  return { list: l, hidden: n - l.length };
+  return { list: (d.releases || []).map(slim), count: d.count || 0, ean };
 }
 export const searchAlbums = async s => ((await q('release-group', { query: terms(s, ['releasegroup', 'artist']), limit: 50 }, { days: 7 }))['release-groups'] || []).map(albumSlim);
 export const albumSlim = g => ({ rgid: g.id, title: g.title, artist: credit(g['artist-credit']), artistId: g['artist-credit']?.[0]?.artist?.id, sort: g['artist-credit']?.[0]?.artist?.['sort-name'] || '', year: yr(g['first-release-date']), type: g['primary-type'] || 'Overig', sec: g['secondary-types'] || [] });
@@ -93,7 +93,7 @@ async function wiki(rels) {
 }
 export async function artist(id, o) {
   const a = await q('artist/' + id, { inc: 'url-rels+genres' }, o); let g = [], n = 1;
-  for (let off = 0; off < n && off < 500; off += 100) { const d = await q('release-group', { artist: id, inc: 'artist-credits', limit: 100, offset: off }, o); n = d['release-group-count']; g.push(...d['release-groups']); }
+  for (let off = 0; off < n && off < 700; off += 100) { const d = await q('release-group', { artist: id, inc: 'artist-credits', limit: 100, offset: off }, o); n = d['release-group-count']; g.push(...d['release-groups']); }
   return { id, name: a.name, dis: a.disambiguation || '', area: a.area?.name || '', from: yr(a['life-span']?.begin), to: a['life-span']?.ended ? yr(a['life-span']?.end) : null, genres: topGenres(a.genres), albums: g.map(albumSlim), wiki: await wiki(a.relations) };
 }
 export async function label(id, o) {
@@ -115,7 +115,7 @@ export async function apple(x) { // zoek hetzelfde album in Apple Music
   const A = norm(x.artist), T = norm(x.title);
   return (d.results || []).find(r => norm(r.collectionName) === T && norm(r.artistName) === A) || (d.results || []).find(r => { const t = norm(r.collectionName), a = norm(r.artistName); return T && (t.startsWith(T) || T.startsWith(t) && t.length > 3) && (a.includes(A) || A.includes(a)); }) || null;
 }
-export const appleTracks = async id => (await cached('https://itunes.apple.com/lookup?' + new URLSearchParams({ id, entity: 'song', country: 'nl' }), { mb: false, days: 60 })).results.filter(r => r.wrapperType === 'track');
+export const appleUpc = async c => (await cached('https://itunes.apple.com/lookup?' + new URLSearchParams({ upc: c, entity: 'album', country: 'nl' }), { mb: false, days: 60 }).catch(() => null))?.results?.find(r => r.collectionName) || null;
 export async function coverBlob(x) {
   const c = []; if (x.mbid) c.push(`${CAA}release/${x.mbid}/front-500`); if (x.rgid) c.push(rgCover(x.rgid, 500));
   const grab = async u => { try { const r = await fetch(u); if (!r.ok) return null; const b = await r.blob(); return b.type.startsWith('image/') || b.size > 2000 ? b : null; } catch { return null; } };
